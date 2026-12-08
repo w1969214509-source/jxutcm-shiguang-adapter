@@ -2,6 +2,13 @@ name: Build Jiangxi UCM Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'resources/**'
+      - 'index/**'
+      - 'androidApp/**'
+      - '.github/workflows/build-apk.yml'
 
 permissions:
   contents: read
