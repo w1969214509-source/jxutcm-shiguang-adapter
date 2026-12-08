@@ -71,12 +71,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK components
+        shell: bash
         run: |
-          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-}"
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "platforms;android-37" "build-tools;37.0.0"
 
       - name: Build release APKs
         working-directory: app
@@ -96,8 +101,9 @@ jobs:
           fi
           keytool -genkeypair -v -keystore jxutcm-release.jks -storepass changeit -keypass changeit -alias jxutcm -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=JXUTCM Shiguang Adapter, OU=Community, O=JXUTCM, L=Nanchang, ST=Jiangxi, C=CN"
           mkdir -p dist
-          apksigner sign --ks jxutcm-release.jks --ks-key-alias jxutcm --ks-pass pass:changeit --key-pass pass:changeit --out dist/JXUTCM-Shiguang-arm64-v1.apk "$APK"
-          apksigner verify --verbose --print-certs dist/JXUTCM-Shiguang-arm64-v1.apk
+          APKSIGNER="${ANDROID_HOME}/build-tools/37.0.0/apksigner"
+          "$APKSIGNER" sign --ks jxutcm-release.jks --ks-key-alias jxutcm --ks-pass pass:changeit --key-pass pass:changeit --out dist/JXUTCM-Shiguang-arm64-v1.apk "$APK"
+          "$APKSIGNER" verify --verbose --print-certs dist/JXUTCM-Shiguang-arm64-v1.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
