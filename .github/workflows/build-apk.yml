@@ -1,0 +1,100 @@
+name: Build Jiangxi UCM Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout adapter repository
+        uses: actions/checkout@v4
+        with:
+          path: adapter
+
+      - name: Checkout latest upstream app main
+        uses: actions/checkout@v4
+        with:
+          repository: ShiGuangSchedule/shiguangschedule
+          ref: main
+          path: app
+
+      - name: Prepare app with Jiangxi UCM adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/shared/assets/offline_repo/index
+          mkdir -p app/shared/assets/offline_repo/schools/resources/JXUTCM
+
+          git -C adapter fetch origin index-pb-release
+          git -C adapter show origin/index-pb-release:school_index.pb > app/shared/assets/offline_repo/index/school_index.pb
+          cp -R adapter/resources/JXUTCM/. app/shared/assets/offline_repo/schools/resources/JXUTCM/
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("app/shared/src/commonMain/composeResources/files/git_repos.json")
+          repos = json.loads(p.read_text(encoding="utf-8"))
+          custom = {
+              "name": "江西中医药大学适配仓库",
+              "type": "CUSTOM",
+              "url": "https://github.com/w1969214509-source/jxutcm-shiguang-adapter.git",
+              "branch": "main",
+              "editable": True
+          }
+          repos = [r for r in repos if r.get("url") != custom["url"]]
+          repos.append(custom)
+          p.write_text(json.dumps(repos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          gradle = Path("app/androidApp/build.gradle.kts")
+          source = gradle.read_text(encoding="utf-8")
+          old = 'applicationId = "com.xingheyuzhuan.shiguangschedule"'
+          new = 'applicationId = "com.xingheyuzhuan.shiguangschedule.jxutcm"'
+          if old not in source:
+              raise SystemExit("Cannot find expected upstream applicationId; refusing unsafe replacement")
+          gradle.write_text(source.replace(old, new, 1), encoding="utf-8")
+          PY
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Build release APKs
+        working-directory: app
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :androidApp:assembleRelease --no-daemon --stacktrace
+
+      - name: Sign ARM64 APK with an independent install key
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/androidApp/build/outputs/apk/release -type f -name '*arm64-v8a*release-unsigned.apk' -o -name '*arm64-v8a*release.apk' | head -n 1)"
+          if [ -z "$APK" ]; then
+            echo "ARM64 release APK was not found"
+            find app/androidApp/build/outputs/apk -type f -maxdepth 5 -print
+            exit 1
+          fi
+          keytool -genkeypair -v -keystore jxutcm-release.jks -storepass changeit -keypass changeit -alias jxutcm -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=JXUTCM Shiguang Adapter, OU=Community, O=JXUTCM, L=Nanchang, ST=Jiangxi, C=CN"
+          mkdir -p dist
+          apksigner sign --ks jxutcm-release.jks --ks-key-alias jxutcm --ks-pass pass:changeit --key-pass pass:changeit --out dist/JXUTCM-Shiguang-arm64-v1.apk "$APK"
+          apksigner verify --verbose --print-certs dist/JXUTCM-Shiguang-arm64-v1.apk
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jxutcm-shiguang-android-arm64
+          path: dist/JXUTCM-Shiguang-arm64-v1.apk
+          retention-days: 14
