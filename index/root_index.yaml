@@ -1,0 +1,5 @@
+schools:
+  - id: "JXUTCM"
+    name: "江西中医药大学"
+    initial: "J"
+    resource_folder: "JXUTCM"
