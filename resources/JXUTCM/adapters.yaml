@@ -1,0 +1,8 @@
+adapters:
+  - adapter_id: "JXUTCM_01"
+    adapter_name: "江西中医药大学新版教务系统"
+    category: "BACHELOR_AND_ASSOCIATE"
+    asset_js_path: "jxutcm.js"
+    import_url: "https://jiaowu.jxutcm.edu.cn/"
+    maintainer: "w1969214509-source"
+    description: "江西中医药大学新版教务系统统一身份认证及课表导入适配；实验版本，需真机验证"
