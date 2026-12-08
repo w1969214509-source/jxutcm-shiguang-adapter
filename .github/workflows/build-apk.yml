@@ -10,12 +10,17 @@ on:
       - 'androidApp/**'
       - '.github/workflows/build-apk.yml'
 
+concurrency:
+  group: jxutcm-android-apk-build
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout adapter repository
         uses: actions/checkout@v4
@@ -87,7 +92,7 @@ jobs:
         working-directory: app
         run: |
           chmod +x ./gradlew
-          ./gradlew :androidApp:assembleRelease --no-daemon --stacktrace
+          ./gradlew :androidApp:assembleRelease --no-daemon --console=plain --max-workers=2 --stacktrace
 
       - name: Sign ARM64 APK with an independent install key
         shell: bash
