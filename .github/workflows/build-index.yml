@@ -1,0 +1,39 @@
+name: Build school index
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index/**'
+      - 'resources/**/adapters.yaml'
+      - 'proto/**'
+      - 'scripts/**'
+      - '.github/workflows/build-index.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install pyyaml protobuf grpcio-tools
+      - name: Generate protobuf Python module
+        run: python -m grpc_tools.protoc -I proto --python_out=scripts proto/school_index.proto
+      - name: Build school_index.pb
+        run: PYTHONPATH=scripts python scripts/build_data.py
+      - name: Publish index branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan index-pb-release
+          git rm -rf .
+          git add school_index.pb
+          git commit -m "Build school_index.pb [skip ci]"
+          git push --force origin index-pb-release
